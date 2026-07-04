@@ -132,6 +132,13 @@ options:
 </report_focus>
 ```
 
+挑战返工指导（仅在第 2 轮及以后传入）：
+```
+<challenger_fixes>
+{上一轮 da-challenger 发现的需要修正的问题清单，XML 格式}
+</challenger_fixes>
+```
+
 ### Phase 4: Agent 写入与 Skill 验证
 
 **Agent 职责**：Agent 自行读取数据、撰写报告、写入文件：
@@ -288,9 +295,231 @@ options:
 - {如果有强制通过}：用户选择强制通过，report.md 头部已追加警告
 ```
 
+### Phase 5.5: 报告挑战检查（可选）
+
+**目的**：在数据真实性验证通过后，由 `da-challenger` 对报告结论进行批判性审查，识别证据、因果、假设、计划对齐或可执行性方面的隐患。只提出有具体证据支持、值得返工的问题。
+
+**触发条件**：
+- Phase 5 数据真实性验证无 ✗ 失败项（仅 ✓ 通过和 ⚠️ 警告可进入）
+- 用户主动选择"运行挑战检查"
+
+#### 5.5.1 询问用户是否运行挑战检查
+
+使用 AskUserQuestion：
+```
+报告数据真实性验证已通过。
+
+可选：运行一次批判性检查，由 da-challenger 从五个维度审查报告结论，仅标记值得返工的问题。
+
+question: "是否需要对报告进行批判性挑战检查？"
+options:
+- label: "运行挑战检查"
+  description: "让 da-challenger 检查报告，发现证据、因果、假设、计划对齐或可执行性方面的隐患"
+- label: "跳过，直接完成"
+  description: "信任当前报告，直接进入 task.yaml 更新和结果展示"
+```
+
+若用户选择"跳过，直接完成" → 跳过本阶段，进入 Phase 6。
+
+#### 5.5.2 调度 da-challenger Agent
+
+**Agent 输入**：
+
+```xml
+<task_dir>
+{task_dir}
+</task_dir>
+
+<report_path>
+{task_dir}/report/report.md
+</report_path>
+
+<data_provenance_path>
+{task_dir}/report/data-provenance.md
+</data_provenance_path>
+
+<analysis_plan_path>
+{task_dir}/analysis-plan.md
+</analysis_plan_path>
+
+<processed_data>
+{processed/ 下的文件列表，每行一个绝对路径}
+</processed_data>
+
+<figures>
+{figures/ 下的文件列表，每行一个绝对路径}
+</figures>
+
+<previous_reports>
+{previous}/report/report.md 或空
+</previous_reports>
+
+<task_type>
+{weekly | adhoc | exp-analysis | query}
+</task_type>
+
+<report_focus>
+{用户在 Phase 2 中补充的侧重点或 report_instruction 内容}
+</report_focus>
+
+<challenge_round>
+{当前挑战轮次：1 或 2}
+</challenge_round>
+```
+
+#### 5.5.3 处理 Agent 返回结果
+
+**Agent 返回格式**：
+
+```json
+{
+  "schema_version": "1.0",
+  "challenge_round": 1,
+  "summary": {
+    "total_findings": 5,
+    "critical": 1,
+    "major": 2,
+    "minor": 1,
+    "note": 1,
+    "overall_assessment": "...",
+    "should_rework": true
+  },
+  "findings": [
+    {
+      "id": "F-001",
+      "dimension": "evidence-fidelity",
+      "severity": "critical",
+      "confidence": 0.95,
+      "location": { "file": "report/report.md", "section": "...", "quote": "..." },
+      "evidence": { "source_file": "...", "source_field": "...", "actual_value": "...", "expected_value": "...", "reasoning": "..." },
+      "impact": "...",
+      "suggestion": "...",
+      "autofix_class": "auto"
+    }
+  ]
+}
+```
+
+**Skill 处理逻辑**：
+
+1. 验证 JSON 结构是否完整。
+2. 应用守门规则：
+   - 仅保留 `confidence >= 0.7` 的 finding
+   - `minor` / `note` 级别的 finding 写入 `challenge-report.md`，但不触发返工
+   - 只有 `critical` / `major` 级别的 finding 才提供"返工修改报告"选项
+3. 将结果写入 `{task_dir}/report/challenge-report.md`。
+4. 向用户展示挑战摘要：
+
+```
+🔍 报告挑战检查完成（第 {round} 轮）
+
+总体评估：{overall_assessment}
+
+| 严重程度 | 数量 |
+|----------|------|
+| 🔴 critical | {N} |
+| 🟠 major    | {N} |
+| 🟡 minor    | {N} |
+| 🔵 note     | {N} |
+
+{如果有关键发现，列出前 3 条的标题和影响}
+```
+
+#### 5.5.4 询问用户如何处理
+
+使用 AskUserQuestion：
+```
+question: "挑战检查发现 {N} 项需要关注的问题。如何处理？"
+options:
+- label: "返工修改报告"
+  description: "将问题清单附加给 da-reporter，重新生成报告（最多再挑战 1 轮）"
+- label: "接受并记录已知局限"
+  description: "保留当前报告，把挑战结论写入 challenge-report.md 作为已知局限"
+- label: "进一步调查数据"
+  description: "回到 /da-sql 或 /da-process 补充数据后再重新挑战"
+```
+
+**选项处理**：
+
+- **返工修改报告**：
+  - 若当前是第 1 轮 → 构造 `<challenger_fixes>` 块，回到 Phase 3 重新调度 `da-reporter`，然后自动重新运行 Phase 5 和 Phase 5.5（第 2 轮）。
+  - 若当前是第 2 轮 → 该选项不出现，仅显示"接受并记录已知局限"和"进一步调查数据"。
+
+- **接受并记录已知局限**：
+  - 在 `challenge-report.md` 顶部追加"用户确认接受"标记
+  - 进入 Phase 6，task.yaml note 记录"挑战检查发现 N 项问题，用户接受并记录为已知局限"
+
+- **进一步调查数据**：
+  - 提示用户运行 `/da-sql` 或 `/da-process` 补充数据
+  - report phase 保持 pending，不更新为 completed
+
+#### 5.5.5 构造 challenger_fixes 块
+
+当用户选择返工时，将 `critical` / `major` findings 转换为 XML 块，附加到下一轮 `da-reporter` 的输入中：
+
+```xml
+<challenger_fixes>
+  <finding id="F-001" severity="critical" autofix="auto">
+    <location>核心结论</location>
+    <quote>实验组转化率 23.5%，较对照组提升 5.2%</quote>
+    <issue>与 processed/exp_result.csv 中 conversion_rate 实际值 21.3% 不符。</issue>
+    <instruction>将实验组转化率修正为 21.3%，并重新计算相对提升幅度。</instruction>
+  </finding>
+  ...
+</challenger_fixes>
+```
+
+#### 5.5.6 写入 challenge-report.md
+
+无论用户如何处理，挑战结果都应写入 `{task_dir}/report/challenge-report.md`：
+
+```markdown
+# 报告批判性审查报告
+
+> 生成时间：{YYYY-MM-DD HH:MM}
+> 审查轮次：第 {round} 轮
+> 总体评估：{overall_assessment}
+
+## 摘要
+
+| 严重程度 | 数量 |
+|----------|------|
+| 🔴 critical | {N} |
+| 🟠 major    | {N} |
+| 🟡 minor    | {N} |
+| 🔵 note     | {N} |
+
+## 详细发现
+
+### F-001 [critical] evidence-fidelity
+
+**位置**：核心结论
+
+**原文引用**：
+> 实验组转化率 23.5%，较对照组提升 5.2%
+
+**问题**：
+报告中实验组转化率 23.5% 与 processed/exp_result.csv 中 conversion_rate 实际值 21.3% 不符。
+
+**影响**：
+如果按 23.5% 汇报，可能夸大实验效果，导致错误的上线决策。
+
+**建议**：
+将实验组转化率修正为 21.3%，并基于正确数值重新计算相对提升幅度和统计显著性。
+
+**置信度**：0.95
+
+---
+
+## 处理记录
+
+- 用户选择：返工修改报告 / 接受并记录已知局限 / 进一步调查数据
+- 备注：...
+```
+
 ### Phase 6: 更新 task.yaml 与展示结果
 
-**验证通过后**：
+**验证通过后**（含挑战检查通过/接受/跳过）：
 
 ```yaml
 phases:
@@ -301,8 +530,9 @@ phases:
         - report/report.md
         - report/report.xlsx
         - report/data-provenance.md
+        - report/challenge-report.md  # 若运行了挑战检查
         - scripts/generate_excel.py
-      note: "数据验证：通过 {N} 项，警告 {N} 项"
+      note: "数据验证：通过 {N} 项，警告 {N} 项；挑战检查：{N} 项 critical/major，用户选择 {返工/接受/跳过}"
 ```
 
 **验证未通过且用户选择强制通过**：
@@ -316,8 +546,9 @@ phases:
         - report/report.md
         - report/report.xlsx
         - report/data-provenance.md
+        - report/challenge-report.md  # 若运行了挑战检查
         - scripts/generate_excel.py
-      note: "数据验证发现 {N} 个无来源项，已强制通过"
+      note: "数据验证发现 {N} 个无来源项，已强制通过；挑战检查：{N} 项 critical/major"
 ```
 
 **展示报告核心结论预览**：
@@ -329,10 +560,14 @@ phases:
   - report/report.md — Markdown 分析报告
   - report/report.xlsx — Excel 数据文件（{N} 个 sheet）
   - report/data-provenance.md — 数据溯源与验证报告
+  - report/challenge-report.md — 批判性审查报告（如运行挑战检查）
   - scripts/generate_excel.py — Excel 生成脚本（可独立运行）
 
   数据验证：
   ✓ 通过 {N} 项 | ⚠️ 警告 {N} 项 | ✗ 失败 {N} 项
+
+  挑战检查（如运行）：
+  🔴 critical {N} 项 | 🟠 major {N} 项 | 🟡 minor {N} 项 | 🔵 note {N} 项
 
   核心结论预览（来自 Agent 返回的 core_findings）：
   1. {结论1}

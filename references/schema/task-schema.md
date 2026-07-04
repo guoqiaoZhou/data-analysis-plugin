@@ -20,6 +20,7 @@
     ├── report.md
     ├── report.xlsx
     ├── data-provenance.md      # 数据溯源与真实性验证报告
+    ├── challenge-report.md     # 报告批判性审查结果（da-challenger 产出）
     └── validate-report.md      # SQL 验证报告
 ```
 
@@ -71,8 +72,15 @@ phases:
         - report/report.md
         - report/report.xlsx
         - report/data-provenance.md
+        - report/challenge-report.md  # 可选，仅当运行挑战检查时生成
         - scripts/generate_excel.py  # script_type: report-generation
-      note: <数据验证结果摘要>
+      note: <数据验证结果摘要；若运行挑战检查，包含挑战结果摘要>
+  challenge:         # da-challenger（嵌入在 da-report 中运行）
+    - run: 1
+      status: completed
+      outputs:
+        - report/challenge-report.md
+      note: "发现 {N} 项问题（critical/major/minor/note），用户选择返工/接受/调查"
   split:             # da-split
     - run: 1
       status: completed

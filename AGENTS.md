@@ -63,6 +63,7 @@ Agent 只做"语义"工作（解析、设计、生成），脚本做"确定性"�
 | `da-table-profiler` | ❌ 不写（返回探查计划） | ❌ 不检索 | 单表数据特征摸排，multi-turn 与 Skill 协作 |
 | `da-processor` | ✅ 写 scripts/figures/processed（自调试至正确后返回） | ❌ 不检索 | 脚本生成+自调试，隔离过程数据污染 |
 | `da-reporter` | ✅ 写 report/ + scripts/ | ❌ 不检索 | 隔离过程数据污染，与 mainAgent 形成 double check |
+| `da-challenger` | ❌ 不写（返回结构化审查结论） | ❌ 不检索 | 对报告做批判性检查，只提有证据支持、值得返工的问题 |
 
 **已移除的 Agent**（能力内化到 Skill）：
 - `da-analyst` → `skills/da-analyze/` + `references/analysis-framework.md`
