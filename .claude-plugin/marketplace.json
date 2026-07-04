@@ -1,0 +1,23 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "data-analysis",
+  "description": "Data analysis workflow toolkit for HiveSQL-based analytics: clarify requirements, plan analysis, write SQL, validate queries, process data, generate reports, and compound knowledge.",
+  "owner": {
+    "name": "guoqiaoZhou",
+    "url": "https://github.com/guoqiaoZhou"
+  },
+  "plugins": [
+    {
+      "name": "data-analysis",
+      "description": "Data analysis workflow toolkit: clarify requirements, plan analysis, write SQL, validate queries, process data, generate reports, and compound knowledge. 7 agents + 15 skills for HiveSQL-based analytics.",
+      "version": "0.1.0",
+      "author": {
+        "name": "guoqiaoZhou"
+      },
+      "source": "./",
+      "category": "productivity",
+      "homepage": "https://github.com/guoqiaoZhou/data-analysis",
+      "tags": ["data-analysis", "hive-sql", "experiment-design", "knowledge-management", "workflow-automation"]
+    }
+  ]
+}

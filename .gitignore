@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+Thumbs.db
+
+# Editor
+.idea/
+.vscode/
+*.swp
+
+# Obsidian
+.obsidian/
+
+# Claude Code worktrees
+.claude/worktrees/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Outputs (task-specific, not version controlled)
+outputs/
+
+# Knowledge base (user-specific, not version controlled)
+.da-knowledge/
+
+# Config (user-specific)
+.da-config.yaml

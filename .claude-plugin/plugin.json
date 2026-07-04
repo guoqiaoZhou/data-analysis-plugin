@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "data-analysis",
+  "displayName": "Data Analysis",
+  "version": "0.1.0",
+  "description": "Data analysis workflow toolkit: clarify requirements, plan analysis, write SQL, validate queries, process data, generate reports, and compound knowledge. 7 agents + 15 skills for HiveSQL-based analytics.",
+  "author": {
+    "name": "guoqiaoZhou",
+    "url": "https://github.com/guoqiaoZhou"
+  },
+  "homepage": "https://github.com/guoqiaoZhou/data-analysis",
+  "repository": "https://github.com/guoqiaoZhou/data-analysis",
+  "license": "MIT",
+  "keywords": [
+    "data-analysis",
+    "hive-sql",
+    "experiment-design",
+    "knowledge-management",
+    "workflow-automation"
+  ]
+}
