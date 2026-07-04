@@ -22,7 +22,7 @@
 在 Claude Code 内执行：
 
 ```
-/plugin marketplace add <marketplace-path-or-owner>
+/plugin marketplace add guoqiaoZhou/data-analysis-plugin
 /plugin install data-analysis
 ```
 

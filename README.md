@@ -22,7 +22,7 @@ This plugin is built around a **knowledge-driven workflow**:
 Inside Claude Code:
 
 ```
-/plugin marketplace add <marketplace-path-or-owner>
+/plugin marketplace add guoqiaoZhou/data-analysis-plugin
 /plugin install data-analysis
 ```
 
